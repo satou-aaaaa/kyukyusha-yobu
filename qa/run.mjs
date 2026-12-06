@@ -112,11 +112,19 @@ try {
     const p = await newPage();
     const r = await p.evaluate(() => {
       const g = window.__gw, B = window.KYUQ, bad = [], N = B.TYPES.length, T = B.FORMN.reduce((a, b) => a + b, 0); let d = Date.parse("2026-11-07");
+      let n119 = 0, nAll = 0, all119 = 0, h119 = 0, hAll = 0, pos6 = 0;
       for (let i = 0; i < 1096; i++, d += 864e5) {
         const k = new Date(d).toISOString().slice(0, 10), a = g.dailyList(k), b = g.dailyList(k), h = g.hardList(k);
         if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(k + ":同じ日で変わる");
         if (a.length !== 5 || new Set(a.map((x) => x.t)).size !== 5) bad.push(k + ":今日の5問");
-        if (h.length !== 3 || new Set(h.map((x) => x.t)).size !== 3 || h.some((x) => a.some((y) => y.t === x.t))) bad.push(k + ":上級");
+        const neu = k >= "2026-12-07", MIX = [6, 7], is119 = (x) => g.qOf(x).ok === B.M.Q;
+        if (h.length !== 3 || new Set(h.map((x) => x.t)).size !== 3 || h.some((x) => a.some((y) => y.t === x.t && (!neu || y.v === x.v)))) bad.push(k + ":上級");
+        if (neu) { // 12/7 から：毎日「迷ったとき」「119番のかけ方」が1問ずつ・症状は3種類、上級は症状2種類＋MIX 1問
+          if (!MIX.every((t) => a.some((x) => x.t === t))) bad.push(k + ":MIX が無い");
+          if (h.filter((x) => MIX.includes(x.t)).length !== 1) bad.push(k + ":上級の MIX");
+          n119 += a.filter(is119).length; nAll += 5; if (a.every(is119)) all119++; pos6 += a.findIndex((x) => x.t === 6);
+          for (const x of h) h119 += is119(x) ? 1 : 0; hAll += 3;
+        }
         for (const x of [...a, ...h]) if (!g.qOf(x) || !g.qOf(x).ok) bad.push(k + ":問題");
       }
       const eb = []; let first = 0;
@@ -126,9 +134,11 @@ try {
         for (let i = 1; i < L.length; i++) if (L[i].t === L[i - 1].t) eb.push("続けて同じ種類");
         if (L[0].t === last) first++;
       }
-      return { bad: bad.slice(0, 5), eb: [...new Set(eb)], first, T };
+      return { bad: bad.slice(0, 5), eb: [...new Set(eb)], first, T, r119: n119 / nAll, all119, h119: h119 / hAll, pos6: pos6 / (nAll / 5) };
     });
-    check("今日の5問・上級の3問（3年分）：同じ日はいつも同じ・種類は重ならない・上級は今日と別の種類", r.bad.length === 0, r.bad.join(" / "));
+    check("今日の5問・上級の3問（3年分）：同じ日はいつも同じ・種類は重ならない・上級は今日と同じ問題を出さない（12/7 からは毎日「迷ったとき」「119番のかけ方」が1問ずつ・上級にも1問）", r.bad.length === 0, r.bad.join(" / "));
+    // 2026-12-06 週1の感想の回：ずっと「すぐ119番」を押せば今日の5問の78%が当たり、6日に1日は5問とも119番だった（12/6 までの組み方で3年分）
+    check("ずっと「すぐ119番」を押しても当たりすぎない（12/7 から3年分：今日の5問の7割未満・5問とも119番の日は0・上級も7割未満・迷ったときの位置は1問目にかたよらない）", r.r119 < 0.7 && r.all119 === 0 && r.h119 < 0.7 && r.pos6 > 1.5 && r.pos6 < 2.5, `今日 ${(r.r119 * 100).toFixed(0)}%・全部119番 ${r.all119}日・上級 ${(r.h119 * 100).toFixed(0)}%・迷ったときの位置の平均 ${r.pos6.toFixed(2)}`);
     check(`とことんの並び（500回）：1つの並びの中で同じ種類×形は出ず（${r.T}問）、続けて同じ種類も出さず、前の並びの最後の種類から始めない`, r.eb.length === 0 && r.first === 0, r.eb.join(",") + " 始め:" + r.first);
     await p.close();
   }
