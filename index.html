@@ -1399,9 +1399,24 @@ const todayKey = () => jstNow().toISOString().slice(0, 10);
 const dayNo = (k) => Core.dayNo(k, EPOCH);
 function pickTypes(R, n, avoid) { const pool = [...Array(NT).keys()].filter((t) => !avoid.includes(t)), out = []; while (out.length < n && pool.length) out.push(pool.splice(Math.floor(R() * pool.length), 1)[0]); return out; }
 const listOf = (R, types) => types.map((t) => ({ t, v: Math.floor(R() * B.FORMN[t]), s: Math.floor(R() * 2 ** 31) }));
-// 今日の5問：種類を重ねない。上級の3問：今日の5つと別の種類・札は4枚・ヒントなし
-const dailyList = (k) => { const R = B.rng(B.seedOf(k + ":d")); return listOf(R, pickTypes(R, 5, [])); };
-const hardList = (k) => { const R = B.rng(B.seedOf(k + ":h")); return listOf(R, pickTypes(R, 3, dailyList(k).map((x) => x.t))); };
+// 今日の5問：種類を重ねない。上級の3問：今日の5問と同じ問題（種類×形）は出さない・札は4枚・ヒントなし
+// 2026-12-07 から：症状の種類（0〜5）は答えがいつも「すぐ119番」なので、5問中ずっと119番を押せば当たってしまった（3年で今日の5問の78%、6日に1日は5問とも）。
+// 今日の5問は「迷ったとき」「119番のかけ方」（MIX）を毎日1問ずつ入れ、症状は3種類にする。上級は症状2種類＋MIX から今日と別の形を1問。前の日の問題は変えない
+const MIX = [6, 7], MIX_FROM = "2026-12-07";
+const shuffle = (R, a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dailyList = (k) => {
+  const R = B.rng(B.seedOf(k + ":d"));
+  if (k < MIX_FROM) return listOf(R, pickTypes(R, 5, []));
+  return listOf(R, shuffle(R, MIX.concat(pickTypes(R, 3, MIX))));
+};
+const hardList = (k) => {
+  const R = B.rng(B.seedOf(k + ":h")), today = dailyList(k);
+  if (k < MIX_FROM) return listOf(R, pickTypes(R, 3, today.map((x) => x.t)));
+  const out = listOf(R, pickTypes(R, 2, MIX.concat(today.map((x) => x.t)))), t = MIX[Math.floor(R() * MIX.length)];
+  const used = today.find((x) => x.t === t).v, vs = [...Array(B.FORMN[t]).keys()].filter((v) => v !== used);
+  out.splice(Math.floor(R() * 3), 0, { t, v: vs[Math.floor(R() * vs.length)], s: Math.floor(R() * 2 ** 31) });
+  return out;
+};
 // とことん：全部の種類×形を、毎回ちがう並びで（1つの並びの中で同じ種類と形は出ない）。並びを使い切ったら、新しい並びを足す（つなぎ目で同じ種類を続けない）
 function endlessList(lastT) {
   const all = []; for (let t = 0; t < NT; t++) for (let v = 0; v < B.FORMN[t]; v++) all.push({ t, v, s: Math.floor(Math.random() * 2 ** 31) });
