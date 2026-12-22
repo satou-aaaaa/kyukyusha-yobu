@@ -58,6 +58,13 @@ const KEY = "kyukyusha-yobu-v1"; // gitleaks:allow 記録の名前（鍵では�
   check("正しい札が、いつもいちばん長い札にならない（長さで当てられない。3000回で6割未満）", okLen.length / 3000 < 0.6, String(okLen.length));
   const okShort = []; for (let s = 0; s < 3000; s++) { const t = s % NT, it = { t, v: s % W.FORMN[t], s }, q = W.make(it), c = W.choices(it, 3); if (Math.min(...c.map((x) => x.length)) === q.ok.length && c.filter((x) => x.length === q.ok.length).length === 1) okShort.push(1); }
   check("正しい札が、いつもいちばん短い札にもならない（3000回で6割未満）", okShort.length / 3000 < 0.6, String(okShort.length));
+  { // 「迷ったとき」「119番のかけ方」の形だけ見る（症状の形は札が4枚で長さが同じ。ここだけ札の文が形ごとにちがう）。2026-12-22 おもしろさの見直し：119番のかけ方の正解は7問中6問がいちばん長かった
+    const lg = [], sh = []; let n = 0;
+    for (const t of [6, 7]) for (let v = 0; v < W.FORMN[t]; v++) { const q = W.make({ t, v, s: 1 }), L = [q.ok, ...q.wrong].map((x) => x.length), same = L.filter((x) => x === q.ok.length).length; n++; if (q.ok.length === Math.max(...L) && same === 1) lg.push(`${t}-${v}`); if (q.ok.length === Math.min(...L) && same === 1) sh.push(`${t}-${v}`); }
+    check("迷ったとき・119番のかけ方の形：正しい札だけがいちばん長い形は4割以下（長さで当てられない）", lg.length / n <= 0.4, `${lg.length}/${n} ${lg.join(",")}`);
+    check("迷ったとき・119番のかけ方の形：正しい札だけがいちばん短い形も4割以下", sh.length / n <= 0.4, `${sh.length}/${n} ${sh.join(",")}`);
+    const wr = []; for (const t of [6, 7]) for (let v = 0; v < W.FORMN[t]; v++) { const q = W.make({ t, v, s: 1 }); if (new Set([q.ok, ...q.wrong]).size !== q.wrong.length + 1) wr.push(`${t}-${v}`); }
+    check("迷ったとき・119番のかけ方の形：札が重ならない", wr.length === 0, wr.join(",")); }
   const allText = gen;
   check("医療の相談にしない（「必ず治る」「これで安心」などと言い切らない）", !/必ず治|絶対に大丈夫|これで安心|呼ばなくて大丈夫/.test(allText + html));
   const howSec = (html.match(/<dialog id="howto"[\s\S]*?<\/dialog>/) || [""])[0], aboutSec = (html.match(/function about\(\)[\s\S]*?\n}/) || [""])[0];
